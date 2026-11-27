@@ -239,6 +239,7 @@ export function useLeaderboard() {
     };
 
     const supabase = getSupabase();
+    let subscribedOnce = false;
     const channel = supabase
       .channel("leaderboard-live")
       .on("broadcast", { event: "gp_submitted" }, ({ payload }) => {
@@ -250,7 +251,12 @@ export function useLeaderboard() {
       .on("postgres_changes", { event: "*",      schema: "public", table: "players"      }, trigger)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "race_results" }, trigger)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "matches"      }, trigger)
-      .subscribe();
+      // Events sent while the socket was down are lost: catch up once it's back.
+      .subscribe((status) => {
+        if (status !== "SUBSCRIBED") return;
+        if (subscribedOnce) trigger();
+        subscribedOnce = true;
+      });
 
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
@@ -258,27 +264,31 @@ export function useLeaderboard() {
     };
   }, [doFetch]);
 
-  // The fallback poll asks Supabase directly for the latest GP id: free, unlike the 4 API
-  // routes, which each cost a Vercel invocation (Hobby limits paused the site on 2026-11-16).
-  // The full refetch only runs when a GP appeared, and every 10 min for player edits.
+  // Safety net only: GPs are submitted next to the TV, where the broadcast and realtime
+  // deliver them instantly, so a stale board now and then is fine. Polling every 15 s
+  // used up the Vercel Hobby limits (2026-11-16) and then the Supabase free egress (2026-11).
+  // Every 10 min: ask Supabase for the latest GP id (a few bytes); refetch everything only
+  // when it changed, or once an hour so player edits and the season countdown catch up.
   useEffect(() => {
     const supabase = getSupabase();
     let lastFull = Date.now();
     const id = setInterval(async () => {
       if (typeof document !== "undefined" && document.hidden) return;
-      if (Date.now() - lastFull > 10 * 60_000) {
+      if (Date.now() - lastFull > 60 * 60_000) {
         lastFull = Date.now();
         doFetch();
         return;
       }
-      const { data } = await supabase.from("matches").select("id")
+      const { data, error } = await supabase.from("matches").select("id")
         .order("played_at", { ascending: false }).order("id", { ascending: false }).limit(1);
+      // A failed check says nothing about new GPs: refetching on it turned an outage into a loop.
+      if (error) return;
       const latest = data?.[0]?.id ?? "none";
       if (lastMatchIdRef.current !== undefined && latest !== lastMatchIdRef.current) {
         lastFull = Date.now();
         doFetch();
       }
-    }, 15_000);
+    }, 10 * 60_000);
     return () => clearInterval(id);
   }, [doFetch]);
 

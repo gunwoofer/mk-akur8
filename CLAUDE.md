@@ -96,7 +96,7 @@ global_prior, season_prior  (legacy average formula, unused while both *_elo_fro
 Changing `scoring_settings` or `position_points` only affects GPs submitted **afterwards** — see the ledger below.
 
 **`rating_changes`** — the frozen scoring ledger, one row per player per GP, written once when the GP is scored: position, points, running `total_points`/`gp_count`, `rating_before`/`rating_after`, and the season figures (`season` = YYYY-MM in America/Montreal, `season_points`/`season_gp`/`season_p1`/`season_rating`). Past rows are never recomputed when the rules change — **this is the core invariant: a formula change must only affect future GPs.**
-Views: `season_standings` (each player's last ledger row per season, incl. `global_rating` at that point — used for tie-breaks) and `season_summaries` (GP count per season).
+Views: `player_win_stats` (per player: `p1_count`, `current_streak`, `best_streak`, `best_streak_at` — streak = consecutive solo GP wins, skipped GPs don't break it; used by `/api/players` and `/api/streak`), `season_standings` (each player's last ledger row per season, incl. `global_rating` at that point — used for tie-breaks) and `season_summaries` (GP count per season).
 
 **DB functions** (execute revoked from anon/authenticated — call via the service-role server client):
 - `submit_gp(p_results jsonb) → uuid` — inserts match + results + ledger rows in one transaction. `/api/matches` calls it.
@@ -176,15 +176,17 @@ src/
 ### Dashboard (read path)
 ```
 useLeaderboard
-  ├── initial fetch: api.players.list() + api.history.list()
+  ├── doFetch: api.players.list() + history.list() + streak.get() + seasons.current()
   ├── realtime: supabase channel "leaderboard-live"
   │     ├── broadcast "gp_submitted" → immediate celebration + doFetch()
   │     ├── postgres_changes on players/race_results/matches → debounced doFetch (800ms)
-  │     └── fallback polling: setInterval(doFetch, 15_000)
+  │     └── re-SUBSCRIBED after a drop → one catch-up doFetch
+  ├── safety poll every 10 min: latest match id straight from Supabase (a few bytes);
+  │     doFetch only if it changed (skip on error), full doFetch at most hourly
   └── state: players (RankedPlayer[]), celebrationWinner, loading, error
 ```
 
-The 800 ms debounce lets all realtime events of a submission settle before fetching, so the leaderboard never shows a half-updated state. The 15 s poll is the real reliability workhorse — WebSockets drop on long-running office connections.
+The 800 ms debounce lets all realtime events of a submission settle before fetching, so the leaderboard never shows a half-updated state. **Egress budget:** an iPad shows the dashboard 24/7 on the Supabase free plan (5 GB egress/month). Polling every 15 s exhausted the Vercel Hobby limits (2026-11-16) and then the Supabase egress (2026-11). GPs are submitted next to the TV, so a rarely stale board is accepted — never add frequent polling, and keep each `doFetch` route small (aggregate in SQL, never download a whole growing table to count it).
 
 ### Submit flow (write path)
 ```
