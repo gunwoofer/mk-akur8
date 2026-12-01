@@ -21,7 +21,7 @@ import DashboardMenu, { type MenuItem } from "./DashboardMenu";
 
 export default function Leaderboard() {
   const {
-    players, seasonPlayers, seasonInfo, bestStreak,
+    players, seasonPlayers, seasonInfo, bestStreak, bestElo,
     view, setView,
     loading, error,
     celebrationWinner, dismissCelebration,
@@ -88,12 +88,20 @@ export default function Leaderboard() {
               <span className="w-2.5 h-2.5 rounded-full bg-green-500 animate-pulse mr-1.5" />
               <span className="text-[#e5e7eb] text-xs font-medium tracking-wider uppercase">Live</span>
             </div>
-            {bestStreak && (
-              <p className="font-racing text-outline text-orange-400 text-sm leading-tight">
-                <span className="text-[#cbd5e1] text-[10px] not-italic uppercase tracking-wider mr-1">Best streak</span>
-                🔥{bestStreak.streak} <span className="text-white">{bestStreak.player_name.toUpperCase()}</span>
-              </p>
-            )}
+            <div className="text-right">
+              {bestStreak && (
+                <p className="font-racing text-outline text-orange-400 text-sm leading-tight">
+                  <span className="text-[#cbd5e1] text-[10px] not-italic uppercase tracking-wider mr-1">Best streak</span>
+                  🔥{bestStreak.streak} <span className="text-white">{bestStreak.player_name.toUpperCase()}</span>
+                </p>
+              )}
+              {bestElo && (
+                <p className="font-racing text-outline text-[#00d4ff] text-sm leading-tight">
+                  <span className="text-[#cbd5e1] text-[10px] not-italic uppercase tracking-wider mr-1">Best Elo</span>
+                  👑{Math.round(bestElo.rating)} <span className="text-white">{bestElo.player_name.toUpperCase()}</span>
+                </p>
+              )}
+            </div>
           </div>
         </div>
       ) : (
@@ -105,6 +113,14 @@ export default function Leaderboard() {
           </p>
         </div>
         <div className="flex items-center">
+          {bestElo && (
+            <div className="mr-6 text-right">
+              <p className="text-[#cbd5e1] text-xs uppercase tracking-wider">Best Elo</p>
+              <p className="font-racing text-outline text-[#00d4ff] text-base leading-tight">
+                👑{Math.round(bestElo.rating)} <span className="text-white">{bestElo.player_name.toUpperCase()}</span>
+              </p>
+            </div>
+          )}
           {bestStreak && (
             <div className="mr-6 text-right">
               <p className="text-[#cbd5e1] text-xs uppercase tracking-wider">Best streak</p>

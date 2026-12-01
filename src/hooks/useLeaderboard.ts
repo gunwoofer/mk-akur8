@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { getSupabase } from "@/lib/supabase";
 import { api } from "@/lib/api";
 import { compareRank } from "@/lib/ranking";
-import type { Player, HistoryEntry, SeasonInfo, SeasonKind, SeasonPlayer, BestStreak } from "@/types";
+import type { Player, HistoryEntry, SeasonInfo, SeasonKind, SeasonPlayer, BestStreak, BestElo } from "@/types";
 
 export interface RankedPlayer extends Player {
   rankDelta: number;
@@ -101,6 +101,7 @@ export function useLeaderboard() {
   const [seasonPlayers, setSeasonPlayers] = useState<RankedSeasonPlayer[]>([]);
   const [seasonInfo, setSeasonInfo] = useState<SeasonInfo | null>(null);
   const [bestStreak, setBestStreak] = useState<BestStreak | null>(null);
+  const [bestElo, setBestElo] = useState<BestElo | null>(null);
   const [view, setView] = useState<"season" | "global">("season");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -181,6 +182,7 @@ export function useLeaderboard() {
 
       if (seasonData?.season_info) setSeasonInfo(seasonData.season_info);
       if (streakData?.best_ever) setBestStreak(streakData.best_ever);
+      if (streakData?.best_elo) setBestElo(streakData.best_elo);
 
       if (isNewGP) {
         if (gpCommitted) {
@@ -297,6 +299,7 @@ export function useLeaderboard() {
     seasonPlayers,
     seasonInfo,
     bestStreak,
+    bestElo,
     view,
     setView,
     loading,

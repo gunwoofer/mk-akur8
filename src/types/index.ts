@@ -131,9 +131,16 @@ export interface BestStreak {
   streak: number;
 }
 
+export interface BestElo {
+  player_id: string;
+  player_name: string;
+  rating: number;
+}
+
 export interface StreakResponse {
   streaks: Record<string, number>;
   best_ever: BestStreak | null;
+  best_elo: BestElo | null;
 }
 
 export interface SeasonSummary {
